@@ -135,9 +135,20 @@ public:
 
     if (deadline_.expires_at() <=
         boost::asio::deadline_timer::traits_type::now()) {
-      stop(boost::asio::error::timed_out);
-      deadline_.expires_at(boost::posix_time::pos_infin);
-      return;
+      // Nothing read or written for read_timeout while a request is in
+      // progress means the server is still computing its response: instead
+      // of closing, ask the client for a PING ACK, whose read resets the
+      // deadline; a client that doesn't answer until the next deadline is
+      // gone.
+      if (handler_ && handler_->has_active_streams() && !ping_outstanding_) {
+        ping_outstanding_ = true;
+        handler_->submit_ping();
+        deadline_.expires_from_now(read_timeout_);
+      } else {
+        stop(boost::asio::error::timed_out);
+        deadline_.expires_at(boost::posix_time::pos_infin);
+        return;
+      }
     }
 
     deadline_.async_wait(
@@ -157,6 +168,8 @@ public:
             stop(std::move(e));
             return;
           }
+
+          ping_outstanding_ = false;
 
           if (auto err = handler_->on_read(buffer_, bytes_transferred)) {
             stop(std::move(err));
@@ -267,6 +280,8 @@ private:
 
   bool writing_;
   bool stopped_;
+  // a PING sent on the read deadline and nothing read since
+  bool ping_outstanding_ = false;
 };
 
 } // namespace server
