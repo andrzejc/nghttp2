@@ -72,6 +72,13 @@ public:
 
   bool should_stop() const;
 
+  // whether a request is in progress on the connection (a stream is open)
+  bool has_active_streams() const { return !streams_.empty(); }
+
+  // sends a PING, which the client must answer (RFC 9113, 6.7): asks a client
+  // that is waiting for a response for a sign of life
+  void submit_ping();
+
   int start_response(stream &s);
 
   int submit_trailer(stream &s, header_map h);

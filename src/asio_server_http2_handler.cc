@@ -418,6 +418,12 @@ void http2_handler::stream_error(int32_t stream_id, uint32_t error_code) {
   signal_write();
 }
 
+void http2_handler::submit_ping() {
+  if (nghttp2_submit_ping(session_, NGHTTP2_FLAG_NONE, nullptr) == 0) {
+    signal_write();
+  }
+}
+
 void http2_handler::signal_write() {
   if (!inside_callback_ && !write_signaled_) {
     write_signaled_ = true;
